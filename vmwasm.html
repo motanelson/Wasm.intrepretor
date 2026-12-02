@@ -1,0 +1,2348 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>WAT Studio — Browser WebAssembly IDE</title>
+  <style>
+    :root {
+      --bg: #ffffff;
+      --surface: #f8fafc;
+      --surface-hover: #f1f5f9;
+      --border: #e2e8f0;
+      --border-strong: #cbd5e1;
+      --text: #0f172a;
+      --text-muted: #64748b;
+      --accent: #2563eb;
+      --accent-hover: #1d4ed8;
+      --accent-soft: #eff6ff;
+      --success: #16a34a;
+      --success-soft: #f0fdf4;
+      --error: #dc2626;
+      --error-soft: #fef2f2;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+      --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+
+      /* Syntax Highlighting (Light Theme) */
+      --tok-comment: #94a3b8;
+      --tok-keyword: #7c3aed;
+      --tok-type: #0284c7;
+      --tok-instr: #2563eb;
+      --tok-string: #16a34a;
+      --tok-number: #d97706;
+      --tok-var: #db2777;
+      --tok-paren: #64748b;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      height: 100%;
+      background-color: var(--bg);
+      color: var(--text);
+      font-family: var(--sans);
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .app {
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+      background: var(--bg);
+    }
+
+    /* Header / Toolbar */
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 10px 18px;
+      border-bottom: 1px solid var(--border);
+      background: var(--bg);
+      flex-wrap: wrap;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .logo {
+      width: 30px;
+      height: 30px;
+      border-radius: 7px;
+      background: var(--accent);
+      color: #ffffff;
+      display: grid;
+      place-items: center;
+      font-family: var(--mono);
+      font-weight: 700;
+      font-size: 13px;
+      letter-spacing: -0.5px;
+    }
+
+    .brand-text h1 {
+      margin: 0;
+      font-size: 15px;
+      font-weight: 700;
+      line-height: 1.2;
+    }
+
+    .brand-text span {
+      font-size: 11px;
+      color: var(--text-muted);
+      display: block;
+    }
+
+    .toolbar-controls {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .select-wrap {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .select-wrap label {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-muted);
+    }
+
+    select, input[type="text"] {
+      font-family: var(--sans);
+      font-size: 13px;
+      padding: 6px 10px;
+      border: 1px solid var(--border-strong);
+      border-radius: 6px;
+      background: var(--bg);
+      color: var(--text);
+      outline: none;
+      transition: border-color 0.15s, box-shadow 0.15s;
+    }
+
+    select:focus, input[type="text"]:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 7px 13px;
+      border-radius: 6px;
+      border: 1px solid var(--border-strong);
+      background: var(--bg);
+      color: var(--text);
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.15s, border-color 0.15s, transform 0.05s;
+    }
+
+    .btn:hover {
+      background: var(--surface-hover);
+    }
+
+    .btn:active {
+      transform: translateY(1px);
+    }
+
+    .btn-primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #ffffff;
+    }
+
+    .btn-primary:hover {
+      background: var(--accent-hover);
+      border-color: var(--accent-hover);
+    }
+
+    .btn-sm {
+      padding: 4px 9px;
+      font-size: 12px;
+    }
+
+    /* Example Quick Bar */
+    .example-bar {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 7px 18px;
+      border-bottom: 1px solid var(--border);
+      background: var(--surface);
+      overflow-x: auto;
+    }
+
+    .example-bar-label {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--text-muted);
+      margin-right: 4px;
+      white-space: nowrap;
+    }
+
+    .pill {
+      padding: 4px 10px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--text-muted);
+      font-size: 12px;
+      font-weight: 500;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: all 0.15s;
+    }
+
+    .pill:hover {
+      color: var(--text);
+      border-color: var(--border-strong);
+    }
+
+    .pill.active {
+      background: var(--accent-soft);
+      border-color: #93c5fd;
+      color: var(--accent);
+      font-weight: 600;
+    }
+
+    /* Main Split Workspace */
+    .workspace {
+      flex: 1;
+      display: grid;
+      grid-template-columns: 1.25fr 1fr;
+      min-height: 0;
+      background: var(--bg);
+    }
+
+    @media (max-width: 900px) {
+      .workspace {
+        grid-template-columns: 1fr;
+        grid-template-rows: 1fr 1fr;
+      }
+    }
+
+    .pane {
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+      min-width: 0;
+      background: var(--bg);
+    }
+
+    .pane-editor {
+      border-right: 1px solid var(--border);
+    }
+
+    @media (max-width: 900px) {
+      .pane-editor {
+        border-right: none;
+        border-bottom: 1px solid var(--border);
+      }
+    }
+
+    .pane-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 8px 14px;
+      border-bottom: 1px solid var(--border);
+      background: var(--surface);
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-muted);
+    }
+
+    .pane-header-left {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 2px 7px;
+      border-radius: 5px;
+      font-size: 11px;
+      font-weight: 600;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      color: var(--text-muted);
+    }
+
+    .badge.ok {
+      background: var(--success-soft);
+      border-color: #bbf7d0;
+      color: var(--success);
+    }
+
+    .badge.err {
+      background: var(--error-soft);
+      border-color: #fecaca;
+      color: var(--error);
+    }
+
+    /* Code Editor with Line Numbers + Highlighting Overlay */
+    .editor-container {
+      position: relative;
+      flex: 1;
+      display: flex;
+      min-height: 0;
+      background: var(--bg);
+      overflow: hidden;
+    }
+
+    .line-numbers {
+      width: 48px;
+      padding: 14px 8px 14px 0;
+      text-align: right;
+      font-family: var(--mono);
+      font-size: 13.5px;
+      line-height: 1.55;
+      color: #94a3b8;
+      background: var(--bg);
+      border-right: 1px solid var(--border);
+      user-select: none;
+      overflow: hidden;
+      flex-shrink: 0;
+    }
+
+    .editor-scroll-wrap {
+      position: relative;
+      flex: 1;
+      min-width: 0;
+      overflow: hidden;
+      background: var(--bg);
+    }
+
+    .editor-highlight,
+    .editor-textarea {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      margin: 0;
+      padding: 14px 16px;
+      font-family: var(--mono);
+      font-size: 13.5px;
+      line-height: 1.55;
+      tab-size: 2;
+      white-space: pre;
+      overflow: auto;
+      border: none;
+      outline: none;
+      box-sizing: border-box;
+    }
+
+    .editor-highlight {
+      pointer-events: none;
+      color: var(--text);
+      background: var(--bg);
+      z-index: 1;
+    }
+
+    .editor-textarea {
+      color: transparent;
+      caret-color: var(--text);
+      background: transparent;
+      resize: none;
+      z-index: 2;
+    }
+
+    .editor-textarea::selection {
+      background: rgba(37, 99, 235, 0.18);
+    }
+
+    /* Syntax Tokens */
+    .tok-comment { color: var(--tok-comment); font-style: italic; }
+    .tok-keyword { color: var(--tok-keyword); font-weight: 600; }
+    .tok-type { color: var(--tok-type); font-weight: 600; }
+    .tok-instr { color: var(--tok-instr); }
+    .tok-string { color: var(--tok-string); }
+    .tok-number { color: var(--tok-number); }
+    .tok-var { color: var(--tok-var); }
+    .tok-paren { color: var(--tok-paren); }
+
+    /* Output Pane */
+    .tabs {
+      display: flex;
+      gap: 4px;
+    }
+
+    .tab-btn {
+      padding: 4px 10px;
+      border: 1px solid transparent;
+      border-radius: 5px;
+      background: transparent;
+      color: var(--text-muted);
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .tab-btn:hover {
+      color: var(--text);
+      background: rgba(0, 0, 0, 0.04);
+    }
+
+    .tab-btn.active {
+      background: var(--bg);
+      border-color: var(--border);
+      color: var(--text);
+    }
+
+    .invoke-bar {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 14px;
+      border-bottom: 1px solid var(--border);
+      background: var(--bg);
+      flex-wrap: wrap;
+    }
+
+    .invoke-bar label {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-muted);
+    }
+
+    .invoke-bar input[type="text"] {
+      flex: 1;
+      min-width: 110px;
+      font-family: var(--mono);
+      font-size: 12.5px;
+      padding: 5px 8px;
+    }
+
+    .output-box {
+      flex: 1;
+      padding: 14px 16px;
+      overflow: auto;
+      background: var(--bg);
+      font-family: var(--mono);
+      font-size: 13px;
+      line-height: 1.55;
+      min-height: 0;
+    }
+
+    .out-line {
+      margin: 0;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+
+    .out-log {
+      color: var(--text);
+    }
+
+    .out-meta {
+      color: var(--text-muted);
+      font-size: 12px;
+      margin-bottom: 6px;
+    }
+
+    .out-return {
+      margin-top: 8px;
+      padding: 8px 10px;
+      border-radius: 6px;
+      background: var(--success-soft);
+      border: 1px solid #bbf7d0;
+      color: #15803d;
+      font-weight: 600;
+    }
+
+    .out-error {
+      padding: 10px 12px;
+      border-radius: 6px;
+      background: var(--error-soft);
+      border: 1px solid #fecaca;
+      color: var(--error);
+      white-space: pre-wrap;
+    }
+
+    .out-empty {
+      color: var(--text-muted);
+      font-family: var(--sans);
+      font-size: 13px;
+    }
+
+    .hex-grid {
+      font-family: var(--mono);
+      font-size: 12px;
+      line-height: 1.6;
+      color: var(--text);
+      white-space: pre;
+    }
+
+    .hex-addr { color: var(--text-muted); }
+    .hex-bytes { color: var(--accent); }
+    .hex-ascii { color: var(--success); }
+
+    .statusbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 5px 16px;
+      border-top: 1px solid var(--border);
+      background: var(--surface);
+      font-size: 11.5px;
+      color: var(--text-muted);
+    }
+
+    .kbd {
+      font-family: var(--mono);
+      font-size: 11px;
+      padding: 1px 5px;
+      border: 1px solid var(--border-strong);
+      border-radius: 4px;
+      background: var(--bg);
+      color: var(--text);
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <!-- Top Header -->
+    <header class="topbar">
+      <div class="brand">
+        <div class="logo">WAT</div>
+        <div class="brand-text">
+          <h1>WAT Studio</h1>
+          <span>In-Browser WebAssembly Text IDE &amp; Binary Compiler</span>
+        </div>
+      </div>
+
+      <div class="toolbar-controls">
+        <div class="select-wrap">
+          <label for="exampleSelect">Example:</label>
+          <select id="exampleSelect"></select>
+        </div>
+        <button class="btn" id="compileBtn" title="Compile WAT to WebAssembly binary">Compile</button>
+        <button class="btn btn-primary" id="runBtn" title="Compile and execute (Ctrl/Cmd + Enter)">&#9654; Run</button>
+        <button class="btn" id="clearOutBtn">Clear</button>
+      </div>
+    </header>
+
+    <!-- Quick Example Pills -->
+    <div class="example-bar" id="exampleBar">
+      <span class="example-bar-label">Examples:</span>
+    </div>
+
+    <!-- Main Split IDE -->
+    <main class="workspace">
+      <!-- Editor Pane -->
+      <section class="pane pane-editor">
+        <div class="pane-header">
+          <div class="pane-header-left">
+            <span>module.wat</span>
+            <span class="badge" id="compileBadge">Ready</span>
+          </div>
+          <span id="wasmSizeInfo">0 bytes</span>
+        </div>
+
+        <div class="editor-container">
+          <div class="line-numbers" id="lineNumbers">1</div>
+          <div class="editor-scroll-wrap">
+            <pre class="editor-highlight" id="highlightLayer" aria-hidden="true"></pre>
+            <textarea
+              id="codeEditor"
+              class="editor-textarea"
+              spellcheck="false"
+              autocapitalize="off"
+              autocomplete="off"
+              autocorrect="off"
+            ></textarea>
+          </div>
+        </div>
+      </section>
+
+      <!-- Output Pane -->
+      <section class="pane">
+        <div class="pane-header">
+          <div class="tabs">
+            <button class="tab-btn active" data-tab="console">Output Box</button>
+            <button class="tab-btn" data-tab="inspect">WASM Binary &amp; Exports</button>
+            <button class="tab-btn" data-tab="help">Host API / Reference</button>
+          </div>
+          <button class="btn btn-sm" id="downloadWasmBtn" disabled>Download .wasm</button>
+        </div>
+
+        <div class="invoke-bar">
+          <label for="exportFnSelect">Call:</label>
+          <select id="exportFnSelect">
+            <option value="main">main</option>
+          </select>
+          <label for="fnArgsInput">Args:</label>
+          <input type="text" id="fnArgsInput" placeholder="e.g. 10, 20" />
+          <button class="btn btn-sm btn-primary" id="callExportBtn">Execute</button>
+        </div>
+
+        <div class="output-box" id="outputBox">
+          <div class="out-empty">Click <strong>&#9654; Run</strong> or press <span class="kbd">Ctrl</span>+<span class="kbd">Enter</span> to compile &amp; run your WebAssembly module.</div>
+        </div>
+      </section>
+    </main>
+
+    <!-- Status Bar -->
+    <footer class="statusbar">
+      <div id="cursorPos">Ln 1, Col 1</div>
+      <div>Shortcut: <span class="kbd">Ctrl</span>/<span class="kbd">Cmd</span> + <span class="kbd">Enter</span> to Run &middot; Native browser <code>WebAssembly.instantiate</code></div>
+    </footer>
+  </div>
+
+  <script>
+    // =========================================================================
+    // 1. CODE EXAMPLES
+    // =========================================================================
+    const EXAMPLES = [
+      {
+        id: "hello",
+        name: "Hello World",
+        defaultFn: "main",
+        defaultArgs: "",
+        code: `;; Hello World in WebAssembly Text Format (WAT)
+;; Demonstrates linear memory, data segments, and host imports.
+(module
+  ;; Host functions provided by the IDE runtime
+  (import "env" "print_str" (func $print_str (param i32 i32)))
+  (import "env" "print_i32" (func $print_i32 (param i32)))
+
+  ;; Allocate 1 page (64 KiB) of linear memory
+  (memory (export "memory") 1)
+
+  ;; Store UTF-8 strings directly in memory
+  (data (i32.const 0) "Hello from WebAssembly!\\n")
+  (data (i32.const 32) "The answer is: ")
+
+  (func (export "main") (result i32)
+    ;; Print string at offset 0, length 24
+    (call $print_str (i32.const 0) (i32.const 24))
+
+    ;; Print label and computed integer
+    (call $print_str (i32.const 32) (i32.const 15))
+    (call $print_i32 (i32.mul (i32.const 6) (i32.const 7)))
+
+    (i32.const 0)
+  )
+)`
+      },
+      {
+        id: "fibonacci",
+        name: "Fibonacci",
+        defaultFn: "main",
+        defaultArgs: "12",
+        code: `;; Iterative Fibonacci Sequence
+;; Pass N as an argument in the "Args" box (default: 12)
+(module
+  (import "env" "print_i32" (func $print_i32 (param i32)))
+
+  (func $fib (export "fib") (param $n i32) (result i32)
+    (local $a i32)
+    (local $b i32)
+    (local $tmp i32)
+    (local $i i32)
+
+    (if (i32.le_s (local.get $n) (i32.const 1))
+      (then (return (local.get $n)))
+    )
+
+    (local.set $a (i32.const 0))
+    (local.set $b (i32.const 1))
+    (local.set $i (i32.const 2))
+
+    (loop $next
+      (local.set $tmp (i32.add (local.get $a) (local.get $b)))
+      (local.set $a (local.get $b))
+      (local.set $b (local.get $tmp))
+      (local.set $i (i32.add (local.get $i) (i32.const 1)))
+      (br_if $next (i32.le_s (local.get $i) (local.get $n)))
+    )
+    (local.get $b)
+  )
+
+  (func (export "main") (param $count i32) (result i32)
+    (local $i i32)
+    (if (i32.le_s (local.get $count) (i32.const 0))
+      (then (local.set $count (i32.const 12)))
+    )
+    (local.set $i (i32.const 0))
+    (loop $print_loop
+      (call $print_i32 (call $fib (local.get $i)))
+      (local.set $i (i32.add (local.get $i) (i32.const 1)))
+      (br_if $print_loop (i32.lt_s (local.get $i) (local.get $count)))
+    )
+    (call $fib (local.get $count))
+  )
+)`
+      },
+      {
+        id: "factorial",
+        name: "Factorial (Recursive)",
+        defaultFn: "main",
+        defaultArgs: "",
+        code: `;; Recursive Factorial using folded (if (result i32) ...)
+(module
+  (import "env" "print_i32" (func $print_i32 (param i32)))
+
+  (func $fact (export "fact") (param $n i32) (result i32)
+    (if (result i32) (i32.le_s (local.get $n) (i32.const 1))
+      (then (i32.const 1))
+      (else
+        (i32.mul
+          (local.get $n)
+          (call $fact (i32.sub (local.get $n) (i32.const 1)))
+        )
+      )
+    )
+  )
+
+  (func (export "main") (result i32)
+    (local $i i32)
+    (local.set $i (i32.const 0))
+    (loop $loop
+      (call $print_i32 (call $fact (local.get $i)))
+      (local.set $i (i32.add (local.get $i) (i32.const 1)))
+      (br_if $loop (i32.le_s (local.get $i) (i32.const 10)))
+    )
+    (call $fact (i32.const 10))
+  )
+)`
+      },
+      {
+        id: "primes",
+        name: "Prime Sieve (Memory)",
+        defaultFn: "main",
+        defaultArgs: "60",
+        code: `;; Sieve of Eratosthenes using WebAssembly linear memory
+;; Uses i32.store8 and i32.load8_u to mark composite numbers.
+(module
+  (import "env" "print_i32" (func $print_i32 (param i32)))
+  (import "env" "print_str" (func $print_str (param i32 i32)))
+  (memory (export "memory") 1)
+
+  (data (i32.const 1024) "Primes found:\\n")
+
+  (func (export "main") (param $limit i32) (result i32)
+    (local $i i32)
+    (local $j i32)
+    (local $count i32)
+
+    (if (i32.le_s (local.get $limit) (i32.const 2))
+      (then (local.set $limit (i32.const 60)))
+    )
+    (if (i32.gt_s (local.get $limit) (i32.const 1000))
+      (then (local.set $limit (i32.const 1000)))
+    )
+
+    (call $print_str (i32.const 1024) (i32.const 14))
+
+    ;; Initialize array [0..limit] to 1 (prime candidate)
+    (local.set $i (i32.const 2))
+    (loop $init
+      (i32.store8 (local.get $i) (i32.const 1))
+      (local.set $i (i32.add (local.get $i) (i32.const 1)))
+      (br_if $init (i32.le_s (local.get $i) (local.get $limit)))
+    )
+
+    ;; Cross out multiples
+    (local.set $i (i32.const 2))
+    (loop $sieve
+      (if (i32.load8_u (local.get $i))
+        (then
+          (local.set $j (i32.mul (local.get $i) (local.get $i)))
+          (block $break_mark
+            (loop $mark
+              (br_if $break_mark (i32.gt_s (local.get $j) (local.get $limit)))
+              (i32.store8 (local.get $j) (i32.const 0))
+              (local.set $j (i32.add (local.get $j) (local.get $i)))
+              (br $mark)
+            )
+          )
+        )
+      )
+      (local.set $i (i32.add (local.get $i) (i32.const 1)))
+      (br_if $sieve (i32.le_s (i32.mul (local.get $i) (local.get $i)) (local.get $limit)))
+    )
+
+    ;; Print and count primes
+    (local.set $i (i32.const 2))
+    (local.set $count (i32.const 0))
+    (loop $collect
+      (if (i32.load8_u (local.get $i))
+        (then
+          (call $print_i32 (local.get $i))
+          (local.set $count (i32.add (local.get $count) (i32.const 1)))
+        )
+      )
+      (local.set $i (i32.add (local.get $i) (i32.const 1)))
+      (br_if $collect (i32.le_s (local.get $i) (local.get $limit)))
+    )
+    (local.get $count)
+  )
+)`
+      },
+      {
+        id: "mandelbrot",
+        name: "Mandelbrot ASCII",
+        defaultFn: "main",
+        defaultArgs: "",
+        code: `;; Mandelbrot Fractal Renderer using 64-bit IEEE-754 floats (f64)
+(module
+  (import "env" "print_char" (func $print_char (param i32)))
+  (memory (export "memory") 1)
+
+  ;; Palette characters from sparse to dense
+  (data (i32.const 0) " .:-=+*#%@")
+
+  (func $mandel_iter (param $cx f64) (param $cy f64) (result i32)
+    (local $zx f64)
+    (local $zy f64)
+    (local $zx2 f64)
+    (local $zy2 f64)
+    (local $iter i32)
+
+    (local.set $zx (f64.const 0.0))
+    (local.set $zy (f64.const 0.0))
+    (local.set $iter (i32.const 0))
+
+    (block $done
+      (loop $loop
+        (local.set $zx2 (f64.mul (local.get $zx) (local.get $zx)))
+        (local.set $zy2 (f64.mul (local.get $zy) (local.get $zy)))
+        (br_if $done (f64.gt (f64.add (local.get $zx2) (local.get $zy2)) (f64.const 4.0)))
+        (br_if $done (i32.ge_s (local.get $iter) (i32.const 27)))
+
+        (local.set $zy
+          (f64.add
+            (f64.mul (f64.const 2.0) (f64.mul (local.get $zx) (local.get $zy)))
+            (local.get $cy)
+          )
+        )
+        (local.set $zx (f64.add (f64.sub (local.get $zx2) (local.get $zy2)) (local.get $cx)))
+        (local.set $iter (i32.add (local.get $iter) (i32.const 1)))
+        (br $loop)
+      )
+    )
+    (local.get $iter)
+  )
+
+  (func (export "main") (result i32)
+    (local $row i32)
+    (local $col i32)
+    (local $it i32)
+    (local $cx f64)
+    (local $cy f64)
+
+    (local.set $row (i32.const 0))
+    (loop $y_loop
+      (local.set $cy
+        (f64.sub
+          (f64.mul (f64.convert_i32_s (local.get $row)) (f64.const 0.115))
+          (f64.const 1.15)
+        )
+      )
+      (local.set $col (i32.const 0))
+      (loop $x_loop
+        (local.set $cx
+          (f64.sub
+            (f64.mul (f64.convert_i32_s (local.get $col)) (f64.const 0.052))
+            (f64.const 2.05)
+          )
+        )
+        (local.set $it (call $mandel_iter (local.get $cx) (local.get $cy)))
+        (call $print_char (i32.load8_u (i32.div_s (local.get $it) (i32.const 3))))
+        (local.set $col (i32.add (local.get $col) (i32.const 1)))
+        (br_if $x_loop (i32.lt_s (local.get $col) (i32.const 56)))
+      )
+      (call $print_char (i32.const 10)) ;; newline
+      (local.set $row (i32.add (local.get $row) (i32.const 1)))
+      (br_if $y_loop (i32.lt_s (local.get $row) (i32.const 21)))
+    )
+    (i32.const 0)
+  )
+)`
+      },
+      {
+        id: "sort",
+        name: "Bubble Sort (Memory)",
+        defaultFn: "main",
+        defaultArgs: "",
+        code: `;; In-Place Bubble Sort on 32-bit Integer Array in Linear Memory
+(module
+  (import "env" "print_str" (func $print_str (param i32 i32)))
+  (import "env" "print_i32" (func $print_i32 (param i32)))
+  (memory (export "memory") 1)
+
+  (data (i32.const 200) "Unsorted:\\n")
+  (data (i32.const 220) "Sorted:\\n")
+
+  (func $write_arr (param $idx i32) (param $val i32)
+    (i32.store (i32.mul (local.get $idx) (i32.const 4)) (local.get $val))
+  )
+
+  (func $read_arr (param $idx i32) (result i32)
+    (i32.load (i32.mul (local.get $idx) (i32.const 4)))
+  )
+
+  (func $print_arr (param $len i32)
+    (local $i i32)
+    (local.set $i (i32.const 0))
+    (loop $l
+      (call $print_i32 (call $read_arr (local.get $i)))
+      (local.set $i (i32.add (local.get $i) (i32.const 1)))
+      (br_if $l (i32.lt_s (local.get $i) (local.get $len)))
+    )
+  )
+
+  (func $bubble_sort (param $len i32)
+    (local $i i32)
+    (local $j i32)
+    (local $a i32)
+    (local $b i32)
+
+    (local.set $i (i32.const 0))
+    (loop $outer
+      (local.set $j (i32.const 0))
+      (loop $inner
+        (local.set $a (call $read_arr (local.get $j)))
+        (local.set $b (call $read_arr (i32.add (local.get $j) (i32.const 1))))
+        (if (i32.gt_s (local.get $a) (local.get $b))
+          (then
+            (call $write_arr (local.get $j) (local.get $b))
+            (call $write_arr (i32.add (local.get $j) (i32.const 1)) (local.get $a))
+          )
+        )
+        (local.set $j (i32.add (local.get $j) (i32.const 1)))
+        (br_if $inner (i32.lt_s (local.get $j) (i32.sub (i32.sub (local.get $len) (local.get $i)) (i32.const 1))))
+      )
+      (local.set $i (i32.add (local.get $i) (i32.const 1)))
+      (br_if $outer (i32.lt_s (local.get $i) (i32.sub (local.get $len) (i32.const 1))))
+    )
+  )
+
+  (func (export "main") (result i32)
+    (call $write_arr (i32.const 0) (i32.const 42))
+    (call $write_arr (i32.const 1) (i32.const 7))
+    (call $write_arr (i32.const 2) (i32.const 99))
+    (call $write_arr (i32.const 3) (i32.const -5))
+    (call $write_arr (i32.const 4) (i32.const 18))
+    (call $write_arr (i32.const 5) (i32.const 3))
+
+    (call $print_str (i32.const 200) (i32.const 10))
+    (call $print_arr (i32.const 6))
+
+    (call $bubble_sort (i32.const 6))
+
+    (call $print_str (i32.const 220) (i32.const 8))
+    (call $print_arr (i32.const 6))
+
+    (i32.const 0)
+  )
+)`
+      }
+    ];
+
+    // =========================================================================
+    // 2. BUILT-IN WAT-TO-WASM BINARY COMPILER
+    // =========================================================================
+    class WatError extends Error {
+      constructor(message, line = null, col = null) {
+        const loc = line != null ? ` (Line ${line}${col != null ? `, Col ${col}` : ""})` : "";
+        super(message + loc);
+        this.line = line;
+        this.col = col;
+      }
+    }
+
+    const VAL_TYPES = {
+      i32: 0x7f,
+      i64: 0x7e,
+      f32: 0x7d,
+      f64: 0x7c,
+    };
+
+    const OPCODES = {
+      "unreachable": 0x00, "nop": 0x01, "block": 0x02, "loop": 0x03,
+      "if": 0x04, "else": 0x05, "end": 0x0b, "br": 0x0c, "br_if": 0x0d,
+      "return": 0x0f, "call": 0x10, "drop": 0x1a, "select": 0x1b,
+      "local.get": 0x20, "get_local": 0x20,
+      "local.set": 0x21, "set_local": 0x21,
+      "local.tee": 0x22, "tee_local": 0x22,
+      "global.get": 0x23, "get_global": 0x23,
+      "global.set": 0x24, "set_global": 0x24,
+      "i32.load": 0x28, "i64.load": 0x29, "f32.load": 0x2a, "f64.load": 0x2b,
+      "i32.load8_s": 0x2c, "i32.load8_u": 0x2d,
+      "i32.load16_s": 0x2e, "i32.load16_u": 0x2f,
+      "i32.store": 0x36, "i64.store": 0x37, "f32.store": 0x38, "f64.store": 0x39,
+      "i32.store8": 0x3a, "i32.store16": 0x3b,
+      "memory.size": 0x3f, "memory.grow": 0x40,
+      "i32.const": 0x41, "i64.const": 0x42, "f32.const": 0x43, "f64.const": 0x44,
+      "i32.eqz": 0x45, "i32.eq": 0x46, "i32.ne": 0x47,
+      "i32.lt_s": 0x48, "i32.lt_u": 0x49, "i32.gt_s": 0x4a, "i32.gt_u": 0x4b,
+      "i32.le_s": 0x4c, "i32.le_u": 0x4d, "i32.ge_s": 0x4e, "i32.ge_u": 0x4f,
+      "i64.eqz": 0x50, "i64.eq": 0x51, "i64.ne": 0x52,
+      "i64.lt_s": 0x53, "i64.lt_u": 0x54, "i64.gt_s": 0x55, "i64.gt_u": 0x56,
+      "i64.le_s": 0x57, "i64.le_u": 0x58, "i64.ge_s": 0x59, "i64.ge_u": 0x5a,
+      "f32.eq": 0x5b, "f32.ne": 0x5c, "f32.lt": 0x5d, "f32.gt": 0x5e, "f32.le": 0x5f, "f32.ge": 0x60,
+      "f64.eq": 0x61, "f64.ne": 0x62, "f64.lt": 0x63, "f64.gt": 0x64, "f64.le": 0x65, "f64.ge": 0x66,
+      "i32.clz": 0x67, "i32.ctz": 0x68, "i32.popcnt": 0x69,
+      "i32.add": 0x6a, "i32.sub": 0x6b, "i32.mul": 0x6c,
+      "i32.div_s": 0x6d, "i32.div_u": 0x6e, "i32.rem_s": 0x6f, "i32.rem_u": 0x70,
+      "i32.and": 0x71, "i32.or": 0x72, "i32.xor": 0x73,
+      "i32.shl": 0x74, "i32.shr_s": 0x75, "i32.shr_u": 0x76, "i32.rotl": 0x77, "i32.rotr": 0x78,
+      "i64.add": 0x7c, "i64.sub": 0x7d, "i64.mul": 0x7e,
+      "i64.div_s": 0x7f, "i64.div_u": 0x80, "i64.rem_s": 0x81, "i64.rem_u": 0x82,
+      "i64.and": 0x83, "i64.or": 0x84, "i64.xor": 0x85,
+      "i64.shl": 0x86, "i64.shr_s": 0x87, "i64.shr_u": 0x88,
+      "f32.abs": 0x8b, "f32.neg": 0x8c, "f32.ceil": 0x8d, "f32.floor": 0x8e,
+      "f32.trunc": 0x8f, "f32.nearest": 0x90, "f32.sqrt": 0x91,
+      "f32.add": 0x92, "f32.sub": 0x93, "f32.mul": 0x94, "f32.div": 0x95, "f32.min": 0x96, "f32.max": 0x97,
+      "f64.abs": 0x99, "f64.neg": 0x9a, "f64.ceil": 0x9b, "f64.floor": 0x9c,
+      "f64.trunc": 0x9d, "f64.nearest": 0x9e, "f64.sqrt": 0x9f,
+      "f64.add": 0xa0, "f64.sub": 0xa1, "f64.mul": 0xa2, "f64.div": 0xa3, "f64.min": 0xa4, "f64.max": 0xa5,
+      "i32.wrap_i64": 0xa7,
+      "i32.trunc_f32_s": 0xa8, "i32.trunc_f32_u": 0xa9,
+      "i32.trunc_f64_s": 0xaa, "i32.trunc_f64_u": 0xab,
+      "i64.extend_i32_s": 0xac, "i64.extend_i32_u": 0xad,
+      "f32.convert_i32_s": 0xb2, "f32.convert_i32_u": 0xb3, "f32.demote_f64": 0xb6,
+      "f64.convert_i32_s": 0xb7, "f64.convert_i32_u": 0xb8, "f64.convert_i64_s": 0xb9, "f64.promote_f32": 0xbb,
+    };
+
+    const MEM_DEFAULT_ALIGN = {
+      "i32.load": 2, "i64.load": 3, "f32.load": 2, "f64.load": 3,
+      "i32.load8_s": 0, "i32.load8_u": 0, "i32.load16_s": 1, "i32.load16_u": 1,
+      "i32.store": 2, "i64.store": 3, "f32.store": 2, "f64.store": 3,
+      "i32.store8": 0, "i32.store16": 1,
+    };
+
+    function tokenizeWat(src) {
+      const tokens = [];
+      let i = 0, line = 1, col = 1;
+      const len = src.length;
+
+      function advance(n = 1) {
+        while (n-- > 0) {
+          if (src[i] === "\n") { line++; col = 1; } else { col++; }
+          i++;
+        }
+      }
+
+      while (i < len) {
+        const ch = src[i];
+        if (/\s/.test(ch)) { advance(); continue; }
+
+        // Line comment ;;
+        if (ch === ";" && src[i + 1] === ";") {
+          while (i < len && src[i] !== "\n") advance();
+          continue;
+        }
+
+        // Block comment (; ... ;)
+        if (ch === "(" && src[i + 1] === ";") {
+          const startL = line, startC = col;
+          let depth = 1;
+          advance(2);
+          while (i < len && depth > 0) {
+            if (src[i] === "(" && src[i + 1] === ";") { depth++; advance(2); }
+            else if (src[i] === ";" && src[i + 1] === ")") { depth--; advance(2); }
+            else advance();
+          }
+          if (depth > 0) throw new WatError("Unterminated block comment", startL, startC);
+          continue;
+        }
+
+        if (ch === "(" || ch === ")") {
+          tokens.push({ type: ch, value: ch, line, col });
+          advance();
+          continue;
+        }
+
+        if (ch === '"') {
+          const startL = line, startC = col;
+          advance();
+          const bytes = [];
+          while (i < len && src[i] !== '"') {
+            if (src[i] === "\\") {
+              advance();
+              if (i >= len) throw new WatError("Unterminated string escape", startL, startC);
+              const esc = src[i];
+              if (esc === "n") { bytes.push(10); advance(); }
+              else if (esc === "t") { bytes.push(9); advance(); }
+              else if (esc === "r") { bytes.push(13); advance(); }
+              else if (esc === "\\") { bytes.push(92); advance(); }
+              else if (esc === '"') { bytes.push(34); advance(); }
+              else if (esc === "'") { bytes.push(39); advance(); }
+              else if (/^[0-9a-fA-F]$/.test(esc) && /^[0-9a-fA-F]$/.test(src[i + 1] || "")) {
+                bytes.push(parseInt(src.slice(i, i + 2), 16));
+                advance(2);
+              } else {
+                throw new WatError(`Unknown string escape \\${esc}`, line, col);
+              }
+            } else {
+              const codePoint = src.codePointAt(i);
+              const charLen = codePoint > 0xffff ? 2 : 1;
+              const utf8 = new TextEncoder().encode(src.slice(i, i + charLen));
+              for (const b of utf8) bytes.push(b);
+              advance(charLen);
+            }
+          }
+          if (i >= len) throw new WatError("Unterminated string literal", startL, startC);
+          advance(); // closing "
+          tokens.push({ type: "string", value: new TextDecoder().decode(new Uint8Array(bytes)), bytes, line: startL, col: startC });
+          continue;
+        }
+
+        // Atom
+        const startL = line, startC = col;
+        let val = "";
+        while (i < len && !/[\s()"]/.test(src[i]) && !(src[i] === ";" && src[i + 1] === ";")) {
+          val += src[i];
+          advance();
+        }
+        tokens.push({ type: "atom", value: val, line: startL, col: startC });
+      }
+      return tokens;
+    }
+
+    function parseSExprs(tokens) {
+      let pos = 0;
+      function parseNode() {
+        const tok = tokens[pos];
+        if (!tok) throw new WatError("Unexpected end of input");
+        if (tok.type === "(") {
+          pos++;
+          const items = [];
+          while (pos < tokens.length && tokens[pos].type !== ")") {
+            items.push(parseNode());
+          }
+          if (pos >= tokens.length) throw new WatError("Missing closing ')'", tok.line, tok.col);
+          pos++;
+          return { kind: "list", items, line: tok.line, col: tok.col };
+        }
+        if (tok.type === ")") {
+          throw new WatError("Unexpected ')'", tok.line, tok.col);
+        }
+        pos++;
+        return { kind: tok.type, value: tok.value, bytes: tok.bytes, line: tok.line, col: tok.col };
+      }
+
+      const nodes = [];
+      while (pos < tokens.length) nodes.push(parseNode());
+      return nodes;
+    }
+
+    // Binary encoding helpers
+    function encodeULEB(n) {
+      let val = BigInt(n);
+      const out = [];
+      do {
+        let byte = Number(val & 0x7fn);
+        val >>= 7n;
+        if (val !== 0n) byte |= 0x80;
+        out.push(byte);
+      } while (val !== 0n);
+      return out;
+    }
+
+    function encodeSLEB(n) {
+      let val = BigInt(n);
+      const out = [];
+      let more = true;
+      while (more) {
+        let byte = Number(val & 0x7fn);
+        val >>= 7n;
+        const signBit = (byte & 0x40) !== 0;
+        if ((val === 0n && !signBit) || (val === -1n && signBit)) {
+          more = false;
+        } else {
+          byte |= 0x80;
+        }
+        out.push(byte);
+      }
+      return out;
+    }
+
+    function encodeStr(str) {
+      const bytes = Array.from(new TextEncoder().encode(str));
+      return [...encodeULEB(bytes.length), ...bytes];
+    }
+
+    function encodeSection(id, payload) {
+      return [id, ...encodeULEB(payload.length), ...payload];
+    }
+
+    function parseIntLiteral(str, bits = 32, node = null) {
+      try {
+        const clean = str.replace(/_/g, "");
+        let v = BigInt(clean);
+        if (bits === 32) {
+          if (v < -0x80000000n || v > 0xffffffffn) throw new Error();
+          if (v > 0x7fffffffn) v -= 0x100000000n;
+        } else {
+          if (v < -0x8000000000000000n || v > 0xffffffffffffffffn) throw new Error();
+          if (v > 0x7fffffffffffffffn) v -= 0x10000000000000000n;
+        }
+        return v;
+      } catch {
+        throw new WatError(`Invalid i${bits} literal: ${str}`, node?.line, node?.col);
+      }
+    }
+
+    function parseFloatBytes(str, is64, node) {
+      const clean = str.replace(/_/g, "");
+      let num;
+      if (clean === "inf" || clean === "+inf") num = Infinity;
+      else if (clean === "-inf") num = -Infinity;
+      else if (clean === "nan") num = NaN;
+      else {
+        num = Number(clean);
+        if (Number.isNaN(num)) throw new WatError(`Invalid float literal: ${str}`, node?.line, node?.col);
+      }
+      const buf = new ArrayBuffer(is64 ? 8 : 4);
+      const dv = new DataView(buf);
+      if (is64) dv.setFloat64(0, num, true);
+      else dv.setFloat32(0, num, true);
+      return Array.from(new Uint8Array(buf));
+    }
+
+    function compileWat(source) {
+      const tokens = tokenizeWat(source);
+      const ast = parseSExprs(tokens);
+      if (ast.length !== 1 || ast[0].kind !== "list" || ast[0].items[0]?.value !== "module") {
+        throw new WatError("Top-level form must be (module ...)");
+      }
+
+      const modNode = ast[0];
+      const types = [];
+      const typeMap = new Map();
+      const imports = [];
+      const funcs = [];
+      const funcIndexMap = new Map();
+      const globals = [];
+      const globalIndexMap = new Map();
+      const exports = [];
+      const dataSegments = [];
+      let memory = null;
+      let startFuncRef = null;
+
+      function internType(params, results) {
+        const key = `${params.join(",")}=>${results.join(",")}`;
+        if (typeMap.has(key)) return typeMap.get(key);
+        const idx = types.length;
+        types.push({ params, results });
+        typeMap.set(key, idx);
+        return idx;
+      }
+
+      function parseSignature(items, startIdx) {
+        const params = [];
+        const paramNames = [];
+        const results = [];
+        let idx = startIdx;
+
+        while (idx < items.length) {
+          const item = items[idx];
+          if (item.kind === "list" && item.items[0]?.value === "param") {
+            const sub = item.items;
+            if (sub[1]?.kind === "atom" && sub[1].value.startsWith("$")) {
+              if (!VAL_TYPES[sub[2]?.value]) throw new WatError(`Unknown param type`, sub[2]?.line, sub[2]?.col);
+              params.push(VAL_TYPES[sub[2].value]);
+              paramNames.push(sub[1].value);
+            } else {
+              for (let k = 1; k < sub.length; k++) {
+                const t = VAL_TYPES[sub[k].value];
+                if (!t) throw new WatError(`Unknown param type: ${sub[k].value}`, sub[k].line, sub[k].col);
+                params.push(t);
+                paramNames.push(null);
+              }
+            }
+            idx++;
+          } else if (item.kind === "list" && item.items[0]?.value === "result") {
+            for (let k = 1; k < item.items.length; k++) {
+              const t = VAL_TYPES[item.items[k].value];
+              if (!t) throw new WatError(`Unknown result type: ${item.items[k].value}`, item.items[k].line, item.items[k].col);
+              results.push(t);
+            }
+            idx++;
+          } else {
+            break;
+          }
+        }
+        return { params, paramNames, results, nextIdx: idx };
+      }
+
+      // First pass: collect imports first (WebAssembly requires imported funcs to precede defined funcs)
+      const modItems = modNode.items.slice(1);
+      const rawFuncs = [];
+      const rawExports = [];
+      const rawGlobals = [];
+      const rawData = [];
+
+      for (const item of modItems) {
+        if (item.kind !== "list" || item.items.length === 0) {
+          throw new WatError("Invalid module field", item.line, item.col);
+        }
+        const head = item.items[0].value;
+        if (head === "import") {
+          const modName = item.items[1];
+          const fieldName = item.items[2];
+          const desc = item.items[3];
+          if (!modName || modName.kind !== "string" || !fieldName || fieldName.kind !== "string" || desc?.kind !== "list") {
+            throw new WatError("Malformed import declaration", item.line, item.col);
+          }
+          if (desc.items[0]?.value === "func") {
+            let pIdx = 1;
+            let name = null;
+            if (desc.items[pIdx]?.kind === "atom" && desc.items[pIdx].value.startsWith("$")) {
+              name = desc.items[pIdx].value;
+              pIdx++;
+            }
+            const sig = parseSignature(desc.items, pIdx);
+            const typeIdx = internType(sig.params, sig.results);
+            const funcIdx = imports.length;
+            if (name) funcIndexMap.set(name, funcIdx);
+            imports.push({ mod: modName.value, field: fieldName.value, kind: 0x00, typeIdx, name });
+          } else {
+            throw new WatError(`Unsupported import kind: ${desc.items[0]?.value}`, desc.line, desc.col);
+          }
+        } else if (head === "func") {
+          rawFuncs.push(item);
+        } else if (head === "memory") {
+          let pIdx = 1;
+          if (item.items[pIdx]?.kind === "atom" && item.items[pIdx].value.startsWith("$")) pIdx++;
+          if (item.items[pIdx]?.kind === "list" && item.items[pIdx].items[0]?.value === "export") {
+            const expName = item.items[pIdx].items[1]?.value;
+            if (!expName) throw new WatError("Invalid memory export", item.items[pIdx].line, item.items[pIdx].col);
+            exports.push({ name: expName, kind: 0x02, index: 0 });
+            pIdx++;
+          }
+          const minPages = Number(item.items[pIdx]?.value);
+          if (!Number.isInteger(minPages) || minPages < 0) {
+            throw new WatError("Invalid memory initial pages", item.line, item.col);
+          }
+          const maxPages = item.items[pIdx + 1] ? Number(item.items[pIdx + 1].value) : null;
+          memory = { min: minPages, max: maxPages };
+        } else if (head === "global") {
+          rawGlobals.push(item);
+        } else if (head === "export") {
+          rawExports.push(item);
+        } else if (head === "data") {
+          rawData.push(item);
+        } else if (head === "start") {
+          startFuncRef = item.items[1];
+        } else if (head === "type") {
+          // Allow explicit type definitions if present
+        } else {
+          throw new WatError(`Unsupported module field: ${head}`, item.line, item.col);
+        }
+      }
+
+      // Register defined functions & signatures
+      const numImportFuncs = imports.filter(im => im.kind === 0x00).length;
+      for (let f = 0; f < rawFuncs.length; f++) {
+        const node = rawFuncs[f];
+        const funcIdx = numImportFuncs + f;
+        let idx = 1;
+        let funcName = null;
+        if (node.items[idx]?.kind === "atom" && node.items[idx].value.startsWith("$")) {
+          funcName = node.items[idx].value;
+          funcIndexMap.set(funcName, funcIdx);
+          idx++;
+        }
+        while (node.items[idx]?.kind === "list" && node.items[idx].items[0]?.value === "export") {
+          const expName = node.items[idx].items[1];
+          if (!expName || expName.kind !== "string") throw new WatError("Invalid export name", node.items[idx].line, node.items[idx].col);
+          exports.push({ name: expName.value, kind: 0x00, index: funcIdx });
+          idx++;
+        }
+        const sig = parseSignature(node.items, idx);
+        const typeIdx = internType(sig.params, sig.results);
+        idx = sig.nextIdx;
+
+        // Locals
+        const localTypes = [];
+        const localMap = new Map();
+        sig.paramNames.forEach((pName, pIdx) => {
+          if (pName) localMap.set(pName, pIdx);
+        });
+        while (idx < node.items.length && node.items[idx].kind === "list" && node.items[idx].items[0]?.value === "local") {
+          const lNode = node.items[idx].items;
+          if (lNode[1]?.kind === "atom" && lNode[1].value.startsWith("$")) {
+            const t = VAL_TYPES[lNode[2]?.value];
+            if (!t) throw new WatError("Invalid local type", lNode[2]?.line, lNode[2]?.col);
+            localMap.set(lNode[1].value, sig.params.length + localTypes.length);
+            localTypes.push(t);
+          } else {
+            for (let k = 1; k < lNode.length; k++) {
+              const t = VAL_TYPES[lNode[k].value];
+              if (!t) throw new WatError(`Invalid local type: ${lNode[k].value}`, lNode[k].line, lNode[k].col);
+              localTypes.push(t);
+            }
+          }
+          idx++;
+        }
+
+        funcs.push({
+          funcIdx,
+          funcName,
+          typeIdx,
+          localTypes,
+          localMap,
+          bodyNodes: node.items.slice(idx),
+        });
+      }
+
+      // Parse Globals
+      for (const gNode of rawGlobals) {
+        let idx = 1;
+        const gIdx = globals.length;
+        if (gNode.items[idx]?.kind === "atom" && gNode.items[idx].value.startsWith("$")) {
+          globalIndexMap.set(gNode.items[idx].value, gIdx);
+          idx++;
+        }
+        if (gNode.items[idx]?.kind === "list" && gNode.items[idx].items[0]?.value === "export") {
+          exports.push({ name: gNode.items[idx].items[1].value, kind: 0x03, index: gIdx });
+          idx++;
+        }
+        let mut = 0x00;
+        let valType = null;
+        const typeDesc = gNode.items[idx];
+        if (typeDesc?.kind === "list" && typeDesc.items[0]?.value === "mut") {
+          mut = 0x01;
+          valType = VAL_TYPES[typeDesc.items[1]?.value];
+        } else {
+          valType = VAL_TYPES[typeDesc?.value];
+        }
+        if (!valType) throw new WatError("Invalid global type", gNode.line, gNode.col);
+        idx++;
+        const initExpr = gNode.items[idx];
+        const initBytes = compileConstExpr(initExpr);
+        globals.push({ valType, mut, initBytes });
+      }
+
+      // Standalone exports
+      for (const ex of rawExports) {
+        const expName = ex.items[1]?.value;
+        const desc = ex.items[2];
+        if (!expName || desc?.kind !== "list") throw new WatError("Invalid export", ex.line, ex.col);
+        const kindStr = desc.items[0]?.value;
+        const target = desc.items[1];
+        if (kindStr === "func") {
+          exports.push({ name: expName, kind: 0x00, index: resolveFuncRef(target) });
+        } else if (kindStr === "memory") {
+          exports.push({ name: expName, kind: 0x02, index: 0 });
+        } else if (kindStr === "global") {
+          exports.push({ name: expName, kind: 0x03, index: resolveGlobalRef(target) });
+        } else {
+          throw new WatError(`Unsupported export kind: ${kindStr}`, ex.line, ex.col);
+        }
+      }
+
+      // Data segments
+      for (const dNode of rawData) {
+        let idx = 1;
+        if (dNode.items[idx]?.kind === "atom") idx++; // optional memory idx
+        const offsetNode = dNode.items[idx];
+        let offsetExprBytes;
+        if (offsetNode?.kind === "list" && offsetNode.items[0]?.value === "offset") {
+          offsetExprBytes = compileConstExpr(offsetNode.items[1]);
+        } else {
+          offsetExprBytes = compileConstExpr(offsetNode);
+        }
+        idx++;
+        const dataBytes = [];
+        while (idx < dNode.items.length) {
+          const seg = dNode.items[idx];
+          if (seg.kind !== "string") throw new WatError("Data segment must contain string literals", seg.line, seg.col);
+          for (const b of seg.bytes) dataBytes.push(b);
+          idx++;
+        }
+        dataSegments.push({ offsetExprBytes, dataBytes });
+      }
+
+      function compileConstExpr(node) {
+        if (!node || node.kind !== "list") throw new WatError("Expected constant expression", node?.line, node?.col);
+        const op = node.items[0]?.value;
+        const val = node.items[1];
+        if (op === "i32.const") return [0x41, ...encodeSLEB(parseIntLiteral(val.value, 32, val)), 0x0b];
+        if (op === "i64.const") return [0x42, ...encodeSLEB(parseIntLiteral(val.value, 64, val)), 0x0b];
+        if (op === "f32.const") return [0x43, ...parseFloatBytes(val.value, false, val), 0x0b];
+        if (op === "f64.const") return [0x44, ...parseFloatBytes(val.value, true, val), 0x0b];
+        throw new WatError(`Unsupported constant expression: ${op}`, node.line, node.col);
+      }
+
+      function resolveFuncRef(node) {
+        if (!node) throw new WatError("Missing function reference");
+        if (node.value.startsWith("$")) {
+          if (!funcIndexMap.has(node.value)) throw new WatError(`Unknown function: ${node.value}`, node.line, node.col);
+          return funcIndexMap.get(node.value);
+        }
+        const n = Number(node.value);
+        if (!Number.isInteger(n) || n < 0) throw new WatError(`Invalid function index: ${node.value}`, node.line, node.col);
+        return n;
+      }
+
+      function resolveGlobalRef(node) {
+        if (!node) throw new WatError("Missing global reference");
+        if (node.value.startsWith("$")) {
+          if (!globalIndexMap.has(node.value)) throw new WatError(`Unknown global: ${node.value}`, node.line, node.col);
+          return globalIndexMap.get(node.value);
+        }
+        const n = Number(node.value);
+        if (!Number.isInteger(n) || n < 0) throw new WatError(`Invalid global index: ${node.value}`, node.line, node.col);
+        return n;
+      }
+
+      // Compile function bodies
+      const compiledBodies = funcs.map((fn) => compileFuncBody(fn));
+
+      function compileFuncBody(fn) {
+        const out = [];
+        const labelStack = [];
+
+        function resolveLocal(node) {
+          if (!node) throw new WatError("Missing local index");
+          if (node.value.startsWith("$")) {
+            if (!fn.localMap.has(node.value)) throw new WatError(`Unknown local: ${node.value}`, node.line, node.col);
+            return fn.localMap.get(node.value);
+          }
+          const n = Number(node.value);
+          if (!Number.isInteger(n) || n < 0) throw new WatError(`Invalid local index: ${node.value}`, node.line, node.col);
+          return n;
+        }
+
+        function resolveLabel(node) {
+          if (!node) throw new WatError("Missing branch label");
+          if (node.value.startsWith("$")) {
+            for (let k = labelStack.length - 1; k >= 0; k--) {
+              if (labelStack[k] === node.value) return labelStack.length - 1 - k;
+            }
+            throw new WatError(`Unknown label: ${node.value}`, node.line, node.col);
+          }
+          const depth = Number(node.value);
+          if (!Number.isInteger(depth) || depth < 0 || depth >= labelStack.length) {
+            throw new WatError(`Invalid label depth: ${node.value}`, node.line, node.col);
+          }
+          return depth;
+        }
+
+        function emitNodes(nodes) {
+          let i = 0;
+          while (i < nodes.length) {
+            const node = nodes[i];
+            if (node.kind === "list") {
+              emitFolded(node);
+              i++;
+            } else if (node.kind === "atom") {
+              i = emitFlat(nodes, i);
+            } else {
+              throw new WatError(`Unexpected token in function body`, node.line, node.col);
+            }
+          }
+        }
+
+        function parseBlockMeta(items, startIdx) {
+          let idx = startIdx;
+          let label = null;
+          let blockType = 0x40;
+          if (items[idx]?.kind === "atom" && items[idx].value.startsWith("$")) {
+            label = items[idx].value;
+            idx++;
+          }
+          if (items[idx]?.kind === "list" && items[idx].items[0]?.value === "result") {
+            const rt = VAL_TYPES[items[idx].items[1]?.value];
+            if (!rt) throw new WatError("Invalid block result type", items[idx].line, items[idx].col);
+            blockType = rt;
+            idx++;
+          }
+          return { label, blockType, nextIdx: idx };
+        }
+
+        function emitFolded(listNode) {
+          const items = listNode.items;
+          if (items.length === 0 || items[0].kind !== "atom") {
+            throw new WatError("Invalid instruction expression", listNode.line, listNode.col);
+          }
+          const op = items[0].value;
+
+          if (op === "block" || op === "loop") {
+            const meta = parseBlockMeta(items, 1);
+            out.push(OPCODES[op], meta.blockType);
+            labelStack.push(meta.label);
+            emitNodes(items.slice(meta.nextIdx));
+            out.push(0x0b);
+            labelStack.pop();
+            return;
+          }
+
+          if (op === "if") {
+            const meta = parseBlockMeta(items, 1);
+            let idx = meta.nextIdx;
+            const condNodes = [];
+            let thenNode = null;
+            let elseNode = null;
+            while (idx < items.length) {
+              const sub = items[idx];
+              if (sub.kind === "list" && sub.items[0]?.value === "then") {
+                thenNode = sub;
+              } else if (sub.kind === "list" && sub.items[0]?.value === "else") {
+                elseNode = sub;
+              } else {
+                condNodes.push(sub);
+              }
+              idx++;
+            }
+            emitNodes(condNodes);
+            out.push(0x04, meta.blockType);
+            labelStack.push(meta.label);
+            if (thenNode) emitNodes(thenNode.items.slice(1));
+            if (elseNode) {
+              out.push(0x05);
+              emitNodes(elseNode.items.slice(1));
+            }
+            out.push(0x0b);
+            labelStack.pop();
+            return;
+          }
+
+          // Standard folded instruction: (op immediate... childExprs...)
+          const immCount = getImmediateCount(op, items.slice(1));
+          const immediates = items.slice(1, 1 + immCount);
+          const children = items.slice(1 + immCount);
+          emitNodes(children);
+          emitInstruction(op, immediates, items[0]);
+        }
+
+        function getImmediateCount(op, rest) {
+          if (op === "i32.const" || op === "i64.const" || op === "f32.const" || op === "f64.const") return 1;
+          if (op === "local.get" || op === "get_local" || op === "local.set" || op === "set_local" ||
+              op === "local.tee" || op === "tee_local" || op === "global.get" || op === "get_global" ||
+              op === "global.set" || op === "set_global" || op === "call" || op === "br" || op === "br_if") return 1;
+          if (MEM_DEFAULT_ALIGN[op] !== undefined) {
+            let c = 0;
+            while (c < rest.length && rest[c].kind === "atom" &&
+                   (rest[c].value.startsWith("offset=") || rest[c].value.startsWith("align="))) {
+              c++;
+            }
+            return c;
+          }
+          return 0;
+        }
+
+        function emitFlat(nodes, idx) {
+          const tok = nodes[idx];
+          const op = tok.value;
+
+          if (op === "block" || op === "loop" || op === "if") {
+            const meta = parseBlockMeta(nodes, idx + 1);
+            out.push(OPCODES[op], meta.blockType);
+            labelStack.push(meta.label);
+            return meta.nextIdx;
+          }
+          if (op === "else") {
+            out.push(0x05);
+            return idx + 1;
+          }
+          if (op === "end") {
+            out.push(0x0b);
+            labelStack.pop();
+            return idx + 1;
+          }
+
+          const immCount = getImmediateCount(op, nodes.slice(idx + 1));
+          const immediates = nodes.slice(idx + 1, idx + 1 + immCount);
+          emitInstruction(op, immediates, tok);
+          return idx + 1 + immCount;
+        }
+
+        function emitInstruction(op, immediates, tok) {
+          const code = OPCODES[op];
+          if (code === undefined) {
+            throw new WatError(`Unknown or unsupported instruction: ${op}`, tok.line, tok.col);
+          }
+
+          if (op === "i32.const") {
+            if (!immediates[0]) throw new WatError("i32.const missing operand", tok.line, tok.col);
+            out.push(code, ...encodeSLEB(parseIntLiteral(immediates[0].value, 32, immediates[0])));
+            return;
+          }
+          if (op === "i64.const") {
+            if (!immediates[0]) throw new WatError("i64.const missing operand", tok.line, tok.col);
+            out.push(code, ...encodeSLEB(parseIntLiteral(immediates[0].value, 64, immediates[0])));
+            return;
+          }
+          if (op === "f32.const") {
+            if (!immediates[0]) throw new WatError("f32.const missing operand", tok.line, tok.col);
+            out.push(code, ...parseFloatBytes(immediates[0].value, false, immediates[0]));
+            return;
+          }
+          if (op === "f64.const") {
+            if (!immediates[0]) throw new WatError("f64.const missing operand", tok.line, tok.col);
+            out.push(code, ...parseFloatBytes(immediates[0].value, true, immediates[0]));
+            return;
+          }
+          if (op === "local.get" || op === "get_local" || op === "local.set" || op === "set_local" || op === "local.tee" || op === "tee_local") {
+            out.push(code, ...encodeULEB(resolveLocal(immediates[0])));
+            return;
+          }
+          if (op === "global.get" || op === "get_global" || op === "global.set" || op === "set_global") {
+            out.push(code, ...encodeULEB(resolveGlobalRef(immediates[0])));
+            return;
+          }
+          if (op === "call") {
+            out.push(code, ...encodeULEB(resolveFuncRef(immediates[0])));
+            return;
+          }
+          if (op === "br" || op === "br_if") {
+            out.push(code, ...encodeULEB(resolveLabel(immediates[0])));
+            return;
+          }
+          if (op === "memory.size" || op === "memory.grow") {
+            out.push(code, 0x00);
+            return;
+          }
+          if (MEM_DEFAULT_ALIGN[op] !== undefined) {
+            let align = MEM_DEFAULT_ALIGN[op];
+            let offset = 0;
+            for (const imm of immediates) {
+              if (imm.value.startsWith("offset=")) offset = Number(imm.value.slice(7));
+              else if (imm.value.startsWith("align=")) {
+                const a = Number(imm.value.slice(6));
+                align = Math.log2(a);
+              }
+            }
+            out.push(code, ...encodeULEB(align), ...encodeULEB(offset));
+            return;
+          }
+
+          out.push(code);
+        }
+
+        emitNodes(fn.bodyNodes);
+        out.push(0x0b); // function end
+
+        // Group local runs
+        const localGroups = [];
+        for (const t of fn.localTypes) {
+          if (localGroups.length && localGroups[localGroups.length - 1].type === t) {
+            localGroups[localGroups.length - 1].count++;
+          } else {
+            localGroups.push({ count: 1, type: t });
+          }
+        }
+
+        const bodyBytes = [
+          ...encodeULEB(localGroups.length),
+          ...localGroups.flatMap(g => [...encodeULEB(g.count), g.type]),
+          ...out,
+        ];
+        return [...encodeULEB(bodyBytes.length), ...bodyBytes];
+      }
+
+      // Assemble WASM binary sections
+      const binary = [0x00, 0x61, 0x73, 0x6d, 0x01, 0x00, 0x00, 0x00];
+
+      // 1. Type Section
+      if (types.length > 0) {
+        const sec = [
+          ...encodeULEB(types.length),
+          ...types.flatMap(t => [
+            0x60,
+            ...encodeULEB(t.params.length), ...t.params,
+            ...encodeULEB(t.results.length), ...t.results,
+          ]),
+        ];
+        binary.push(...encodeSection(1, sec));
+      }
+
+      // 2. Import Section
+      if (imports.length > 0) {
+        const sec = [
+          ...encodeULEB(imports.length),
+          ...imports.flatMap(im => [
+            ...encodeStr(im.mod),
+            ...encodeStr(im.field),
+            im.kind,
+            ...encodeULEB(im.typeIdx),
+          ]),
+        ];
+        binary.push(...encodeSection(2, sec));
+      }
+
+      // 3. Function Section
+      if (funcs.length > 0) {
+        const sec = [
+          ...encodeULEB(funcs.length),
+          ...funcs.flatMap(f => encodeULEB(f.typeIdx)),
+        ];
+        binary.push(...encodeSection(3, sec));
+      }
+
+      // 5. Memory Section
+      if (memory) {
+        const sec = [
+          ...encodeULEB(1),
+          memory.max != null ? 0x01 : 0x00,
+          ...encodeULEB(memory.min),
+          ...(memory.max != null ? encodeULEB(memory.max) : []),
+        ];
+        binary.push(...encodeSection(5, sec));
+      }
+
+      // 6. Global Section
+      if (globals.length > 0) {
+        const sec = [
+          ...encodeULEB(globals.length),
+          ...globals.flatMap(g => [g.valType, g.mut, ...g.initBytes]),
+        ];
+        binary.push(...encodeSection(6, sec));
+      }
+
+      // 7. Export Section
+      if (exports.length > 0) {
+        const sec = [
+          ...encodeULEB(exports.length),
+          ...exports.flatMap(ex => [
+            ...encodeStr(ex.name),
+            ex.kind,
+            ...encodeULEB(ex.index),
+          ]),
+        ];
+        binary.push(...encodeSection(7, sec));
+      }
+
+      // 8. Start Section
+      if (startFuncRef) {
+        binary.push(...encodeSection(8, encodeULEB(resolveFuncRef(startFuncRef))));
+      }
+
+      // 10. Code Section
+      if (compiledBodies.length > 0) {
+        const sec = [
+          ...encodeULEB(compiledBodies.length),
+          ...compiledBodies.flat(),
+        ];
+        binary.push(...encodeSection(10, sec));
+      }
+
+      // 11. Data Section
+      if (dataSegments.length > 0) {
+        const sec = [
+          ...encodeULEB(dataSegments.length),
+          ...dataSegments.flatMap(d => [
+            0x00, // active memory 0
+            ...d.offsetExprBytes,
+            ...encodeULEB(d.dataBytes.length),
+            ...d.dataBytes,
+          ]),
+        ];
+        binary.push(...encodeSection(11, sec));
+      }
+
+      return {
+        bytes: new Uint8Array(binary),
+        exports,
+        imports,
+        types,
+        funcs,
+      };
+    }
+
+    // =========================================================================
+    // 3. SYNTAX HIGHLIGHTING
+    // =========================================================================
+    const KEYWORDS = new Set([
+      "module", "import", "export", "func", "param", "result", "local", "global",
+      "memory", "data", "start", "type", "mut", "then", "else", "offset",
+    ]);
+    const TYPES = new Set(["i32", "i64", "f32", "f64"]);
+
+    function escapeHtml(s) {
+      return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+    }
+
+    function highlightWat(code) {
+      let out = "";
+      let i = 0;
+      const len = code.length;
+
+      while (i < len) {
+        const ch = code[i];
+
+        // Line comment
+        if (ch === ";" && code[i + 1] === ";") {
+          let end = code.indexOf("\n", i);
+          if (end === -1) end = len;
+          out += `<span class="tok-comment">${escapeHtml(code.slice(i, end))}</span>`;
+          i = end;
+          continue;
+        }
+
+        // Block comment
+        if (ch === "(" && code[i + 1] === ";") {
+          let j = i + 2;
+          let depth = 1;
+          while (j < len && depth > 0) {
+            if (code[j] === "(" && code[j + 1] === ";") { depth++; j += 2; }
+            else if (code[j] === ";" && code[j + 1] === ")") { depth--; j += 2; }
+            else j++;
+          }
+          out += `<span class="tok-comment">${escapeHtml(code.slice(i, j))}</span>`;
+          i = j;
+          continue;
+        }
+
+        // String literal
+        if (ch === '"') {
+          let j = i + 1;
+          while (j < len) {
+            if (code[j] === "\\") j += 2;
+            else if (code[j] === '"') { j++; break; }
+            else j++;
+          }
+          out += `<span class="tok-string">${escapeHtml(code.slice(i, j))}</span>`;
+          i = j;
+          continue;
+        }
+
+        // Parentheses
+        if (ch === "(" || ch === ")") {
+          out += `<span class="tok-paren">${ch}</span>`;
+          i++;
+          continue;
+        }
+
+        // Whitespace
+        if (/\s/.test(ch)) {
+          out += ch;
+          i++;
+          continue;
+        }
+
+        // Atom
+        let j = i;
+        while (j < len && !/[\s()"]/.test(code[j]) && !(code[j] === ";" && code[j + 1] === ";")) {
+          j++;
+        }
+        const word = code.slice(i, j);
+        if (word.startsWith("$")) {
+          out += `<span class="tok-var">${escapeHtml(word)}</span>`;
+        } else if (KEYWORDS.has(word)) {
+          out += `<span class="tok-keyword">${escapeHtml(word)}</span>`;
+        } else if (TYPES.has(word)) {
+          out += `<span class="tok-type">${escapeHtml(word)}</span>`;
+        } else if (OPCODES[word] !== undefined) {
+          out += `<span class="tok-instr">${escapeHtml(word)}</span>`;
+        } else if (/^[+-]?(0x[0-9a-fA-F_]+|[0-9][0-9_]*(\.[0-9_]+)?([eE][+-]?[0-9_]+)?|inf|nan)$/.test(word)) {
+          out += `<span class="tok-number">${escapeHtml(word)}</span>`;
+        } else {
+          out += escapeHtml(word);
+        }
+        i = j;
+      }
+
+      // Preserve trailing newline alignment
+      if (code.endsWith("\n")) out += " ";
+      return out;
+    }
+
+    // =========================================================================
+    // 4. IDE UI CONTROLLER & RUNTIME
+    // =========================================================================
+    const codeEditor = document.getElementById("codeEditor");
+    const highlightLayer = document.getElementById("highlightLayer");
+    const lineNumbers = document.getElementById("lineNumbers");
+    const exampleSelect = document.getElementById("exampleSelect");
+    const exampleBar = document.getElementById("exampleBar");
+    const compileBtn = document.getElementById("compileBtn");
+    const runBtn = document.getElementById("runBtn");
+    const clearOutBtn = document.getElementById("clearOutBtn");
+    const compileBadge = document.getElementById("compileBadge");
+    const wasmSizeInfo = document.getElementById("wasmSizeInfo");
+    const outputBox = document.getElementById("outputBox");
+    const exportFnSelect = document.getElementById("exportFnSelect");
+    const fnArgsInput = document.getElementById("fnArgsInput");
+    const callExportBtn = document.getElementById("callExportBtn");
+    const downloadWasmBtn = document.getElementById("downloadWasmBtn");
+    const cursorPos = document.getElementById("cursorPos");
+
+    let activeTab = "console";
+    let lastCompiled = null;
+    let lastOutputState = { logs: [], returnVal: null, durationMs: null, error: null, fnName: null };
+
+    // Populate examples
+    EXAMPLES.forEach((ex, index) => {
+      const opt = document.createElement("option");
+      opt.value = ex.id;
+      opt.textContent = ex.name;
+      exampleSelect.appendChild(opt);
+
+      const pill = document.createElement("button");
+      pill.className = "pill" + (index === 0 ? " active" : "");
+      pill.textContent = ex.name;
+      pill.dataset.id = ex.id;
+      pill.addEventListener("click", () => loadExample(ex.id, true));
+      exampleBar.appendChild(pill);
+    });
+
+    function loadExample(id, autoRun = false) {
+      const ex = EXAMPLES.find(e => e.id === id);
+      if (!ex) return;
+      exampleSelect.value = id;
+      document.querySelectorAll(".pill").forEach(p => {
+        p.classList.toggle("active", p.dataset.id === id);
+      });
+      codeEditor.value = ex.code;
+      fnArgsInput.value = ex.defaultArgs || "";
+      updateEditorVisuals();
+      updateCursorStatus();
+      if (autoRun) runModule(ex.defaultFn);
+    }
+
+    function updateEditorVisuals() {
+      const code = codeEditor.value;
+      highlightLayer.innerHTML = highlightWat(code);
+      const count = code.split("\n").length;
+      let linesHtml = "";
+      for (let i = 1; i <= count; i++) linesHtml += i + "\n";
+      lineNumbers.textContent = linesHtml;
+      syncScroll();
+    }
+
+    function syncScroll() {
+      highlightLayer.scrollTop = codeEditor.scrollTop;
+      highlightLayer.scrollLeft = codeEditor.scrollLeft;
+      lineNumbers.scrollTop = codeEditor.scrollTop;
+    }
+
+    function updateCursorStatus() {
+      const val = codeEditor.value.slice(0, codeEditor.selectionStart);
+      const lines = val.split("\n");
+      const ln = lines.length;
+      const col = lines[lines.length - 1].length + 1;
+      cursorPos.textContent = `Ln ${ln}, Col ${col}`;
+    }
+
+    codeEditor.addEventListener("input", updateEditorVisuals);
+    codeEditor.addEventListener("scroll", syncScroll);
+    codeEditor.addEventListener("click", updateCursorStatus);
+    codeEditor.addEventListener("keyup", updateCursorStatus);
+
+    // Tab indentation & Ctrl/Cmd+Enter shortcut
+    codeEditor.addEventListener("keydown", (e) => {
+      if (e.key === "Tab") {
+        e.preventDefault();
+        const start = codeEditor.selectionStart;
+        const end = codeEditor.selectionEnd;
+        codeEditor.value = codeEditor.value.slice(0, start) + "  " + codeEditor.value.slice(end);
+        codeEditor.selectionStart = codeEditor.selectionEnd = start + 2;
+        updateEditorVisuals();
+        updateCursorStatus();
+      } else if ((e.ctrlKey || e.metaKey) && e.key === "Enter") {
+        e.preventDefault();
+        runModule();
+      }
+    });
+
+    exampleSelect.addEventListener("change", () => loadExample(exampleSelect.value, true));
+
+    // Tabs
+    document.querySelectorAll(".tab-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        activeTab = btn.dataset.tab;
+        document.querySelectorAll(".tab-btn").forEach(b => b.classList.toggle("active", b === btn));
+        renderOutput();
+      });
+    });
+
+    function compileCurrent() {
+      try {
+        const res = compileWat(codeEditor.value);
+        lastCompiled = res;
+        compileBadge.textContent = "Compiled";
+        compileBadge.className = "badge ok";
+        wasmSizeInfo.textContent = `${res.bytes.length} bytes`;
+        downloadWasmBtn.disabled = false;
+
+        // Populate exported functions dropdown
+        const prevChoice = exportFnSelect.value;
+        const fnExports = res.exports.filter(e => e.kind === 0x00);
+        exportFnSelect.innerHTML = "";
+        if (fnExports.length === 0) {
+          const opt = document.createElement("option");
+          opt.value = "";
+          opt.textContent = "(no exported functions)";
+          exportFnSelect.appendChild(opt);
+        } else {
+          fnExports.forEach(e => {
+            const opt = document.createElement("option");
+            opt.value = e.name;
+            opt.textContent = e.name;
+            exportFnSelect.appendChild(opt);
+          });
+          if (fnExports.some(e => e.name === prevChoice)) {
+            exportFnSelect.value = prevChoice;
+          } else if (fnExports.some(e => e.name === "main")) {
+            exportFnSelect.value = "main";
+          }
+        }
+        return res;
+      } catch (err) {
+        compileBadge.textContent = "Error";
+        compileBadge.className = "badge err";
+        lastCompiled = null;
+        downloadWasmBtn.disabled = true;
+        lastOutputState = { logs: [], returnVal: null, durationMs: null, error: err.message, fnName: null };
+        renderOutput();
+        return null;
+      }
+    }
+
+    async function runModule(preferredFn = null) {
+      const compiled = compileCurrent();
+      if (!compiled) return;
+
+      const fnExports = compiled.exports.filter(e => e.kind === 0x00);
+      let fnName = preferredFn || exportFnSelect.value;
+      if (!fnName || !fnExports.some(e => e.name === fnName)) {
+        fnName = fnExports.find(e => e.name === "main")?.name || fnExports[0]?.name;
+      }
+      if (fnName) exportFnSelect.value = fnName;
+
+      const outputChunks = [];
+      let lineBuffer = "";
+      let wasmMemory = null;
+
+      function flushBuffer() {
+        if (lineBuffer.length > 0) {
+          outputChunks.push(lineBuffer);
+          lineBuffer = "";
+        }
+      }
+
+      const env = {
+        print_i32: (val) => {
+          flushBuffer();
+          outputChunks.push(String(val));
+        },
+        print_i64: (val) => {
+          flushBuffer();
+          outputChunks.push(String(val));
+        },
+        print_f32: (val) => {
+          flushBuffer();
+          outputChunks.push(String(val));
+        },
+        print_f64: (val) => {
+          flushBuffer();
+          outputChunks.push(String(val));
+        },
+        log: (val) => {
+          flushBuffer();
+          outputChunks.push(String(val));
+        },
+        print_char: (code) => {
+          if (code === 10) {
+            outputChunks.push(lineBuffer);
+            lineBuffer = "";
+          } else {
+            lineBuffer += String.fromCharCode(code);
+          }
+        },
+        print_str: (ptr, len) => {
+          if (!wasmMemory) {
+            throw new Error("Module must export linear memory as \"memory\" to use print_str");
+          }
+          const slice = new Uint8Array(wasmMemory.buffer, ptr, len);
+          const text = new TextDecoder().decode(slice);
+          const parts = (lineBuffer + text).split("\n");
+          lineBuffer = parts.pop();
+          for (const p of parts) outputChunks.push(p);
+        },
+      };
+
+      try {
+        const t0 = performance.now();
+        const { instance } = await WebAssembly.instantiate(compiled.bytes, { env });
+        wasmMemory = instance.exports.memory || null;
+
+        let returnVal = undefined;
+        if (fnName && typeof instance.exports[fnName] === "function") {
+          const rawArgs = fnArgsInput.value.trim();
+          const args = rawArgs === ""
+            ? []
+            : rawArgs.split(/[\s,]+/).filter(Boolean).map(a => Number(a));
+          returnVal = instance.exports[fnName](...args);
+        }
+        flushBuffer();
+        const t1 = performance.now();
+
+        lastOutputState = {
+          logs: outputChunks,
+          returnVal,
+          durationMs: (t1 - t0).toFixed(2),
+          error: null,
+          fnName,
+        };
+      } catch (err) {
+        flushBuffer();
+        lastOutputState = {
+          logs: outputChunks,
+          returnVal: null,
+          durationMs: null,
+          error: `Runtime Error: ${err.message}`,
+          fnName,
+        };
+      }
+
+      renderOutput();
+    }
+
+    function formatHexDump(bytes) {
+      let out = "";
+      for (let i = 0; i < bytes.length; i += 16) {
+        const addr = i.toString(16).padStart(6, "0");
+        let hex = "";
+        let ascii = "";
+        for (let j = 0; j < 16; j++) {
+          if (i + j < bytes.length) {
+            const b = bytes[i + j];
+            hex += b.toString(16).padStart(2, "0") + " ";
+            ascii += b >= 32 && b <= 126 ? String.fromCharCode(b) : ".";
+          } else {
+            hex += "   ";
+          }
+          if (j === 7) hex += " ";
+        }
+        out += `<span class="hex-addr">${addr}</span>  <span class="hex-bytes">${hex}</span> <span class="hex-ascii">|${escapeHtml(ascii)}|</span>\n`;
+      }
+      return out;
+    }
+
+    function renderOutput() {
+      if (activeTab === "console") {
+        const s = lastOutputState;
+        if (s.error) {
+          let html = "";
+          if (s.logs.length > 0) {
+            html += `<pre class="out-line out-log">${escapeHtml(s.logs.join("\n"))}</pre><br/>`;
+          }
+          html += `<div class="out-error">${escapeHtml(s.error)}</div>`;
+          outputBox.innerHTML = html;
+          return;
+        }
+        if (s.durationMs === null && s.logs.length === 0) {
+          outputBox.innerHTML = `<div class="out-empty">Click <strong>&#9654; Run</strong> or press <span class="kbd">Ctrl</span>+<span class="kbd">Enter</span> to compile &amp; run your WebAssembly module.</div>`;
+          return;
+        }
+
+        let html = `<div class="out-meta">Executed <strong>${escapeHtml(s.fnName || "(start)")}</strong> in ${s.durationMs} ms</div>`;
+        if (s.logs.length > 0) {
+          html += `<pre class="out-line out-log">${escapeHtml(s.logs.join("\n"))}</pre>`;
+        } else {
+          html += `<div class="out-empty">(no console output printed)</div>`;
+        }
+        if (s.returnVal !== undefined) {
+          html += `<div class="out-return">Return value: ${escapeHtml(String(s.returnVal))}</div>`;
+        }
+        outputBox.innerHTML = html;
+      } else if (activeTab === "inspect") {
+        if (!lastCompiled) {
+          outputBox.innerHTML = `<div class="out-empty">Compile a valid WAT module to inspect its WebAssembly binary bytes and exports.</div>`;
+          return;
+        }
+        const c = lastCompiled;
+        const kinds = { 0: "func", 1: "table", 2: "memory", 3: "global" };
+        const exportsSummary = c.exports.length
+          ? c.exports.map(e => `${e.name} (${kinds[e.kind]} #${e.index})`).join(", ")
+          : "none";
+        const importsSummary = c.imports.length
+          ? c.imports.map(i => `${i.mod}.${i.field}`).join(", ")
+          : "none";
+
+        outputBox.innerHTML = `
+          <div class="out-meta">
+            <strong>Size:</strong> ${c.bytes.length} bytes &middot;
+            <strong>Functions:</strong> ${c.funcs.length} &middot;
+            <strong>Imports:</strong> ${escapeHtml(importsSummary)} &middot;
+            <strong>Exports:</strong> ${escapeHtml(exportsSummary)}
+          </div>
+          <div class="hex-grid">${formatHexDump(c.bytes)}</div>
+        `;
+      } else if (activeTab === "help") {
+        outputBox.innerHTML = `
+          <div style="font-family: var(--sans); font-size: 13px; line-height: 1.6; color: var(--text);">
+            <h3 style="margin-top:0;">Available Host Imports (<code>"env"</code>)</h3>
+            <ul>
+              <li><code>(import "env" "print_i32" (func $print_i32 (param i32)))</code> — Print a 32-bit integer line.</li>
+              <li><code>(import "env" "print_f64" (func $print_f64 (param f64)))</code> — Print a 64-bit float line.</li>
+              <li><code>(import "env" "print_char" (func $print_char (param i32)))</code> — Print an ASCII character code (<code>10</code> = newline).</li>
+              <li><code>(import "env" "print_str" (func $print_str (param i32 i32)))</code> — Print UTF-8 bytes from exported <code>"memory"</code> at <code>(ptr, len)</code>.</li>
+            </ul>
+            <h3>Supported WAT Features</h3>
+            <p>
+              Supports <code>i32</code>, <code>i64</code>, <code>f32</code>, <code>f64</code>, linear <code>memory</code> &amp; <code>data</code> segments,
+              <code>global</code>s, <code>block</code>/<code>loop</code>/<code>if</code>/<code>else</code>,
+              <code>br</code>/<code>br_if</code> with named <code>$labels</code>, and both flat and folded S-expression syntax.
+            </p>
+          </div>
+        `;
+      }
+    }
+
+    compileBtn.addEventListener("click", () => {
+      const res = compileCurrent();
+      if (res) {
+        lastOutputState = {
+          logs: [`Compiled successfully (${res.bytes.length} bytes).`],
+          returnVal: undefined,
+          durationMs: "0.00",
+          error: null,
+          fnName: "compile",
+        };
+        renderOutput();
+      }
+    });
+
+    runBtn.addEventListener("click", () => runModule());
+    callExportBtn.addEventListener("click", () => runModule(exportFnSelect.value));
+
+    clearOutBtn.addEventListener("click", () => {
+      lastOutputState = { logs: [], returnVal: null, durationMs: null, error: null, fnName: null };
+      renderOutput();
+    });
+
+    downloadWasmBtn.addEventListener("click", () => {
+      if (!lastCompiled) return;
+      const blob = new Blob([lastCompiled.bytes], { type: "application/wasm" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "module.wasm";
+      a.click();
+      URL.revokeObjectURL(url);
+    });
+
+    // Boot with the Hello World example
+    loadExample("hello", true);
+  </script>
+</body>
+</html>
